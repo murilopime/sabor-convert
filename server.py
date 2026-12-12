@@ -25,7 +25,7 @@ APP_DIR = RES_DIR
 # DATA_DIR: onde o programa pode gravar (config, cache, dados da janela)
 DATA_DIR = Path(os.environ.get("APPDATA") or Path.home()) / "SABORConvert"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-UI_DIR = RES_DIR / "ui"
+UI_DIR = (RES_DIR / "ui").resolve()  # resolve(): evita 404 quando o Temp tem nome curto (ex.: JOAOSI~1)
 CONFIG_FILE = DATA_DIR / "config.json"
 MUXER_CACHE = DATA_DIR / "muxers_cache.json"
 UPLOAD_DIR = Path(tempfile.gettempdir()) / "sabor_convert_uploads"
@@ -749,7 +749,7 @@ class Handler(BaseHTTPRequestHandler):
         p = u.path
         if p == "/api/ping":
             LAST_PING[0] = time.time()
-            return self.send_json({"ok": True})
+            return self.send_json({"ok": True, "app": "sabor"})
         if p == "/api/info":
             return self.send_json({"ffmpeg": bool(FFMPEG), "outdir": CONFIG["outdir"], "formats": FORMATS,
                                    "save_mode": CONFIG.get("save_mode", "folder"), "native": WINDOW is not None,
@@ -776,8 +776,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         # arquivos estaticos
         rel = unquote(p).lstrip("/") or "index.html"
-        f = (UI_DIR / rel).resolve()
-        if UI_DIR not in f.parents and f != UI_DIR or not f.is_file():
+        ui = UI_DIR.resolve()
+        f = (ui / rel).resolve()
+        if ui not in f.parents or not f.is_file():
             self.send_response(404)
             self.end_headers()
             return
@@ -901,18 +902,39 @@ def open_window(url):
     webbrowser.open(url)
 
 
+class AppServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+    daemon_threads = True
+
+    def server_bind(self):
+        import socket
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def is_our_server(url):
+    """Confere que quem responde na porta é mesmo o SABOR Convert."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url + "api/ping", timeout=3) as r:
+            return json.loads(r.read()).get("app") == "sabor"
+    except Exception:
+        return False
+
+
 def main():
     port = int(os.environ.get("SABOR_PORT", "0")) or 8765
     srv = None
     for p in range(port, port + 20):
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", p), Handler)
+            srv = AppServer(("127.0.0.1", p), Handler)
             port = p
             break
         except OSError:
             continue
     if not srv:
-        print("Não consegui abrir uma porta local.")
+        message_box("SABOR Convert", "Não consegui abrir uma porta local (8765–8784 estão em uso).")
         return
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=_load_muxers_bg, daemon=True).start()
@@ -924,6 +946,10 @@ def main():
         srv.serve_forever()
         return
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if not is_our_server(url):
+        message_box("SABOR Convert", f"Outro programa está respondendo em {url} e impede o SABOR Convert de abrir.\n"
+                    "Feche esse programa (ou reinicie o PC) e tente de novo.")
+        os._exit(1)
     if "--browser" not in sys.argv and webview2_installed():
         try:
             run_webview(url)
