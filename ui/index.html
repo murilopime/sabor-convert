@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SABOR Convert</title>
+<link rel="icon" href="icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg1:#f4f4f4; --bg2:#e9e9e9;
+  --tile-border:#b9b9b9; --blue:#34beed; --blue-d:#1b8fd0; --blue-l:#9fe2fb;
+  --text:#5d5d5d; --text-l:#8c8c8c;
+  --bar1:#ececec; --bar2:#cfcfcf;
+  --font:"M PLUS Rounded 1c","Segoe UI Rounded","Segoe UI",Arial,sans-serif;
+  --hand:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='48' viewBox='0 0 40 48'%3E%3Cpath d='M13 3c2.2 0 3.8 1.7 3.8 3.9v13.3l1.2-.3c.4-2 2-3.3 3.8-3.3 1.6 0 3 .9 3.6 2.3.7-.6 1.6-.9 2.5-.9 1.8 0 3.3 1.2 3.7 2.9.5-.2 1-.3 1.6-.3 2.2 0 3.8 1.7 3.8 3.9V34c0 6.4-5 11-11.2 11h-4.6c-3.5 0-6.6-1.6-8.6-4.3L5.2 31.2c-1.2-1.7-.9-4 .7-5.2 1.5-1.1 3.6-.9 4.8.4l-1.5-1.8V6.9C9.2 4.7 10.8 3 13 3z' fill='white' stroke='%231b8fd0' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M16.8 21v6M24.2 20v7M31.6 22v5' stroke='%2334beed' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") 13 2, pointer;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:var(--font); color:var(--text); user-select:none;
+  background:
+    repeating-linear-gradient(180deg, rgba(255,255,255,.75) 0 2px, rgba(0,0,0,.025) 2px 4px),
+    linear-gradient(180deg,var(--bg1),var(--bg2));
+  background-color:var(--bg1);
+  cursor:var(--hand);
+}
+button,input,select,label,a,.tile,.chip{cursor:var(--hand);font-family:inherit}
+input[type=text]{cursor:text}
+
+/* ------------------------------------------------ menu */
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;transition:opacity .35s, filter .35s}
+#menu.dim{opacity:.0;filter:blur(3px);pointer-events:none}
+.grid-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:3.2vh 4vw 0 4vw;min-height:0}
+.grid{
+  display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(3,1fr);
+  gap:2.2vh 1.6vw; width:min(92vw, 160vh); height:min(68vh, 58vw);
+}
+.tile{
+  position:relative; border-radius:18px; overflow:hidden;
+  background:linear-gradient(180deg,#fff 0%,#fdfdfd 55%,#ececec 100%);
+  border:3px solid #fff; outline:2px solid var(--tile-border);
+  box-shadow:0 2px 3px rgba(0,0,0,.12), inset 0 0 0 1px rgba(0,0,0,.04);
+  transition:transform .18s ease, outline-color .18s, box-shadow .18s;
+  opacity:0; transform:scale(.85);
+}
+.tile.in{opacity:1;transform:none;transition:transform .35s cubic-bezier(.2,1.4,.4,1), opacity .35s}
+.tile.func:hover{transform:scale(1.045);outline:3px solid var(--blue);
+  box-shadow:0 0 0 5px rgba(52,190,237,.35),0 6px 14px rgba(0,0,0,.18);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 9px rgba(52,190,237,.15),0 6px 14px rgba(0,0,0,.18)}}
+.tile.empty{background:linear-gradient(180deg,#fff,#f3f3f3)}
+.tile .gloss{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 38%);z-index:5}
+.tile .lbl{position:absolute;left:0;right:0;top:7%;text-align:center;font-weight:700;z-index:4;
+  font-size:clamp(12px,1.75vw,24px);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);letter-spacing:-.3px}
+.tile .lbl.dark{color:var(--blue);text-shadow:none}
+.tile .sub{position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:clamp(9px,1vw,14px);z-index:4;color:rgba(255,255,255,.9)}
+
+/* tile art */
+.t-video{background:linear-gradient(180deg,#1c8be0,#0b49b3 60%,#082f87)}
+.film{position:absolute;left:-10%;right:-10%;top:42%;height:30%;background:#1b1b1b;
+  transform:rotate(-6deg);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.film:before,.film:after{content:"";position:absolute;left:0;right:0;height:14%;
+  background:repeating-linear-gradient(90deg,transparent 0 6px,#ddd 6px 13px);animation:roll 1.2s linear infinite}
+.film:before{top:6%}.film:after{bottom:6%}
+.film i{position:absolute;top:28%;bottom:28%;width:18%;border-radius:3px;
+  background:linear-gradient(135deg,#7fd3ff,#2a7ac8);animation:frames 3.6s linear infinite}
+@keyframes roll{to{background-position:19px 0}}
+@keyframes frames{from{transform:translateX(0)}to{transform:translateX(120%)}}
+.play{position:absolute;left:50%;top:57%;width:22%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#fff,#dff3ff);box-shadow:0 3px 10px rgba(0,0,0,.45);z-index:3}
+.play:after{content:"";position:absolute;left:38%;top:27%;border-left:30px solid var(--blue-d);
+  border-top:18px solid transparent;border-bottom:18px solid transparent;transform:scale(.6);transform-origin:left center}
+
+.t-audio{background:linear-gradient(180deg,#2f9d37,#13691c 70%,#0d4e14)}
+.eq{position:absolute;left:14%;right:14%;bottom:20%;top:34%;display:flex;gap:5%;align-items:flex-end}
+.eq b{flex:1;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#d4ff9e,#5fd34a);animation:eq 1s ease-in-out infinite alternate;opacity:.9}
+@keyframes eq{0%{height:15%}100%{height:100%}}
+
+.t-image{background:
+   radial-gradient(circle at 30% 20%,rgba(255,255,255,.15),transparent 40%),
+   repeating-linear-gradient(35deg,#c98a52 0 5px,#b97843 5px 9px)}
+.ph{position:absolute;width:38%;aspect-ratio:1.25;background:#fff;padding:4px;box-shadow:0 3px 8px rgba(0,0,0,.35);border-radius:2px}
+.ph i{display:block;width:100%;height:100%}
+.ph.a{left:8%;top:38%;transform:rotate(-9deg)} .ph.a i{background:linear-gradient(180deg,#56b4ff,#d9f0ff 60%,#3b9a47 60%)}
+.ph.b{left:31%;top:30%;transform:rotate(3deg);z-index:2;width:40%} .ph.b i{background:radial-gradient(circle at 50% 50%,#ffd23e 0 18%,#ff4d2e 19% 40%,#2e7d32 41%)}
+.ph.c{right:6%;top:42%;transform:rotate(11deg)} .ph.c i{background:radial-gradient(circle at 50% 45%,#ffcf2e 0 30%,#ffa000 31% 45%,#7cc257 46%)}
+.t-image .lbl{top:6%}
+
+.t-gif{background-color:#fff;background-image:
+  linear-gradient(45deg,#f5b26b 25%,transparent 25%,transparent 75%,#f5b26b 75%),
+  linear-gradient(45deg,#8fd6ea 25%,transparent 25%,transparent 75%,#8fd6ea 75%);
+  background-size:36px 36px;background-position:0 0,18px 18px}
+.ball{position:absolute;left:50%;bottom:16%;width:20%;aspect-ratio:1;margin-left:-10%;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#29a8d8 45%,#137aa6);animation:bounce .8s cubic-bezier(.5,0,.5,1) infinite alternate;box-shadow:0 4px 6px rgba(0,0,0,.25)}
+@keyframes bounce{from{transform:translateY(0) scaleY(.85)}to{transform:translateY(-120%) scaleY(1.05)}}
+.t-gif .lbl{color:#2aa0c8;text-shadow:0 0 6px #fff,0 0 3px #fff}
+
+.t-extract{background:linear-gradient(180deg,#e9fbff,#b4ecf8)}
+.ex{position:absolute;inset:30% 8% 14% 8%;display:flex;align-items:center;justify-content:space-around;font-size:clamp(20px,3.4vw,48px)}
+.ex .arr{color:var(--blue);animation:nudge 1s ease-in-out infinite alternate}
+@keyframes nudge{to{transform:translateX(8px)}}
+.t-extract .lbl,.t-all .lbl,.t-folder .lbl,.t-cfg .lbl,.t-help .lbl,.t-queue .lbl{color:var(--blue);text-shadow:none}
+
+.t-all{background:linear-gradient(180deg,#fff,#eef8fd)}
+.ring{position:absolute;left:50%;top:58%;width:42%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  border:6px dashed rgba(52,190,237,.5);animation:spin 9s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.all-txt{position:absolute;left:0;right:0;top:46%;text-align:center;font-weight:800;color:var(--blue-d);font-size:clamp(12px,1.6vw,22px)}
+.all-txt small{display:block;font-weight:500;color:var(--text-l);font-size:.6em;margin-top:3px}
+
+.t-queue{background:repeating-linear-gradient(180deg,#f3fbff 0 6px,#e3f5fd 6px 12px)}
+.qbox{position:absolute;left:12%;right:12%;top:38%;text-align:center}
+.qnum{font-size:clamp(18px,2.6vw,38px);font-weight:800;color:var(--blue-d)}
+.qtxt{font-size:clamp(9px,.95vw,13px);color:var(--text-l)}
+.qbar{margin-top:6%;height:10px;border-radius:6px;background:#d6eef8;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.15)}
+.qbar i{display:block;height:100%;width:0;background:linear-gradient(180deg,#8ee4ff,#1ea7e4);transition:width .4s}
+
+.t-folder{background:linear-gradient(180deg,#fff,#f0f0f0)}
+.fold{position:absolute;left:50%;top:58%;width:34%;aspect-ratio:1.3;transform:translate(-50%,-50%)}
+.fold:before{content:"";position:absolute;left:0;top:0;width:45%;height:22%;border-radius:6px 6px 0 0;background:#2d9fd6}
+.fold:after{content:"";position:absolute;left:0;right:0;top:14%;bottom:0;border-radius:4px 8px 8px 8px;background:linear-gradient(180deg,#6fd2fb,#2aa3dc);box-shadow:0 3px 6px rgba(0,0,0,.2)}
+.big-word{position:absolute;left:0;right:0;top:38%;text-align:center;font-weight:800;letter-spacing:-1px;
+  font-size:clamp(18px,2.9vw,42px);color:var(--blue);
+  -webkit-box-reflect:below -8px linear-gradient(transparent 40%,rgba(255,255,255,.35))}
+.t-cfg,.t-help{background:linear-gradient(180deg,#fff 0%,#fff 60%,#dff6fd 100%)}
+.gear{position:absolute;right:8%;bottom:10%;width:22%;aspect-ratio:1;border-radius:50%;
+  border:7px dotted rgba(52,190,237,.45);animation:spin2 6s linear infinite}
+@keyframes spin2{to{transform:rotate(360deg)}}
+
+/* ------------------------------------------------ barra inferior */
+.bar{position:relative;height:25vh;min-height:150px;flex:none}
+.bar svg.shape{position:absolute;inset:0;width:100%;height:100%}
+.clock{position:absolute;left:50%;top:6%;transform:translateX(-50%);height:24%;display:flex;align-items:flex-end;gap:.5vw}
+.clock svg{height:100%}
+.date{position:absolute;left:50%;top:52%;transform:translateX(-50%);font-weight:700;font-size:clamp(16px,2.6vh,30px);color:#8a8a8a;letter-spacing:.5px}
+.round{position:absolute;bottom:14%;width:min(11vh,90px);aspect-ratio:1;border-radius:50%;border:none;
+  background:radial-gradient(circle at 50% 35%,#fff 0%,#f1f1f1 55%,#d9d9d9 100%);
+  box-shadow:0 0 0 4px #e8e8e8,0 0 0 6px var(--blue),0 3px 8px rgba(0,0,0,.25);
+  display:flex;align-items:center;justify-content:center;color:#9a9a9a;font-weight:800;font-size:clamp(13px,2.2vh,20px);transition:transform .15s}
+.round:hover{transform:scale(1.08);box-shadow:0 0 0 4px #e8e8e8,0 0 0 7px var(--blue),0 0 18px var(--blue)}
+#btnHome{left:5vw}
+#btnMail{right:5vw}
+#btnMail .badge{position:absolute;right:-4px;top:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--blue);color:#fff;font-size:13px;display:none;align-items:center;justify-content:center;padding:0 6px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#btnAdd{position:absolute;left:calc(5vw + min(11vh,90px) + 30px);bottom:22%;width:44px;height:54px;border:none;background:none;transition:transform .15s}
+#btnAdd:hover{transform:scale(1.12)}
+
+/* ------------------------------------------------ canal (tela cheia) */
+.channel{position:absolute;inset:0;display:none;flex-direction:column;z-index:20;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.8) 0 2px,rgba(0,0,0,.025) 2px 4px),linear-gradient(180deg,#fafafa,#ececec);
+  transform-origin:0 0}
+.channel.show{display:flex}
+.ch-head{height:13vh;min-height:80px;flex:none;position:relative;display:flex;align-items:center;padding:0 4vw;overflow:hidden;color:#fff}
+.ch-head h1{font-size:clamp(22px,4.4vh,44px);font-weight:800;text-shadow:0 2px 3px rgba(0,0,0,.35);letter-spacing:-.5px;position:relative;z-index:2}
+.ch-head p{margin-left:2vw;font-size:clamp(12px,1.9vh,18px);opacity:.92;position:relative;z-index:2}
+.ch-head .deco{position:absolute;right:-4vw;top:-60%;width:40vh;height:40vh;border-radius:50%;background:rgba(255,255,255,.12)}
+.ch-head .deco2{position:absolute;right:16vw;top:30%;width:20vh;height:20vh;border-radius:50%;background:rgba(255,255,255,.08)}
+.ch-body{flex:1;min-height:0;display:flex;gap:2vw;padding:2.4vh 3vw}
+.ch-foot{height:16vh;min-height:100px;flex:none;position:relative;display:flex;align-items:center;justify-content:center;gap:8vw}
+.ch-foot svg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.pill{position:relative;z-index:1;min-width:min(28vw,340px);height:min(9vh,76px);border-radius:999px;border:3px solid #cfcfcf;
+  background:linear-gradient(180deg,#fff 0%,#f5f5f5 50%,#e4e4e4 100%);box-shadow:0 3px 6px rgba(0,0,0,.18),inset 0 1px 0 #fff;
+  font-size:clamp(17px,3vh,28px);font-weight:700;color:#7d7d7d;transition:transform .15s,border-color .15s,box-shadow .15s}
+.pill:hover:not(:disabled){transform:scale(1.04);border-color:var(--blue);color:var(--blue-d);box-shadow:0 0 0 4px rgba(52,190,237,.3),0 4px 8px rgba(0,0,0,.2)}
+.pill:disabled{opacity:.5;filter:grayscale(1)}
+.pill.primary{color:var(--blue-d)}
+
+.panel{background:rgba(255,255,255,.92);border:2px solid #d4d4d4;border-radius:22px;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;flex-direction:column;min-height:0}
+.panel h2{font-size:clamp(14px,2.2vh,20px);color:var(--blue-d);font-weight:700;padding:1.6vh 1.4vw .8vh;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel h2 .grow{flex:1}
+.files{flex:1.05;min-width:0}
+.targets{flex:1.45;min-width:0}
+.drop{margin:0 1.2vw 1.4vh;flex:1;min-height:0;border:3px dashed #c5e8f6;border-radius:16px;overflow:auto;padding:10px;position:relative;transition:background .2s,border-color .2s}
+.drop.over,.drop.hov{background:#e8f8ff;border-color:var(--blue)}
+.drop.hov .hint b{color:var(--blue);transform:translateY(4px)}
+.drop .hint b{transition:transform .2s,color .2s}
+.drop .hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-l);text-align:center;gap:8px;font-size:clamp(13px,1.9vh,17px);pointer-events:none}
+.drop .hint b{font-size:2.6em;color:var(--blue-l)}
+.fcard{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,#fff,#f4f4f4);border:1px solid #e1e1e1;margin-bottom:7px;animation:pop .3s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+.ficon{width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px}
+.ficon.v{background:linear-gradient(180deg,#1c8be0,#0b49b3)}.ficon.a{background:linear-gradient(180deg,#2f9d37,#13691c)}
+.ficon.i{background:linear-gradient(180deg,#d99a5d,#b06c35)}.ficon.x{background:linear-gradient(180deg,#aaa,#777)}
+.ficon.up{background:linear-gradient(180deg,#9fe2fb,#34beed)}
+.fmeta{flex:1;min-width:0}
+.fname{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#555}
+.fdesc{font-size:12px;color:var(--text-l)}
+.xbtn{border:none;background:#eee;color:#999;width:26px;height:26px;border-radius:50%;font-weight:800;flex:none}
+.xbtn:hover{background:#ffdfdf;color:#d44}
+.sbtn{white-space:nowrap;border:2px solid #cfcfcf;background:linear-gradient(180deg,#fff,#ececec);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;color:#777}
+.sbtn:hover{border-color:var(--blue);color:var(--blue-d)}
+
+.tabs{display:flex;gap:6px;padding:0 1.4vw;flex-wrap:wrap}
+.tab{border:2px solid #d6d6d6;background:#fafafa;color:#888;border-radius:999px;padding:4px 14px;font-size:13px;font-weight:700}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chips{flex:1;min-height:0;overflow:auto;padding:1.2vh 1.4vw;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px;align-content:start}
+.chip{height:54px;border-radius:14px;border:2px solid #d4d4d4;background:linear-gradient(180deg,#fff,#f0f0f0);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-weight:800;color:var(--blue-d);font-size:17px;transition:transform .12s,border-color .12s;position:relative}
+.chip small{font-size:9.5px;color:var(--text-l);font-weight:500;max-width:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip:hover{transform:translateY(-2px);border-color:var(--blue-l)}
+.chip.on{border-color:var(--blue);background:linear-gradient(180deg,#e6f8ff,#bfeafc);box-shadow:0 0 0 3px rgba(52,190,237,.3)}
+.search{margin:0 1.4vw;display:flex;gap:8px;align-items:center}
+.search input{flex:1;border:2px solid #d4d4d4;border-radius:999px;padding:7px 14px;font-size:14px;outline:none;font-family:inherit;color:#555}
+.search input:focus{border-color:var(--blue)}
+.opts{border-top:2px solid #eee;padding:1.2vh 1.4vw 1.4vh;display:flex;flex-wrap:wrap;gap:1.2vh 2vw;align-items:center;font-size:13px}
+.opt{display:flex;align-items:center;gap:7px}
+.opt>span{color:var(--text-l);font-weight:700}
+.seg{display:flex;border:2px solid #d4d4d4;border-radius:999px;overflow:hidden;background:#fafafa}
+.seg button{border:none;background:none;padding:4px 11px;font-size:12.5px;font-weight:700;color:#888}
+.seg button.on{background:var(--blue);color:#fff}
+.seg button{white-space:nowrap}
+.mbox .row>span{flex:1;min-width:0}
+.opt input.t{width:66px;border:2px solid #d4d4d4;border-radius:10px;padding:4px 7px;font-family:inherit;font-size:13px;outline:none;text-align:center}
+.opt input.t:focus{border-color:var(--blue)}
+.toggle{width:40px;height:22px;border-radius:11px;background:#d4d4d4;position:relative;border:none;transition:background .2s}
+.toggle:after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.toggle.on{background:var(--blue)}.toggle.on:after{left:20px}
+.sel-target{font-size:13px;color:var(--text-l);font-weight:500}
+.sel-target b{color:var(--blue-d);font-size:16px}
+
+/* fila */
+.jobs{flex:1;overflow:auto;padding:0 1.4vw 1.4vh}
+.job{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#fff,#f5f5f5);border:1px solid #e1e1e1;margin-bottom:8px}
+.job .jm{flex:1;min-width:0}
+.job .jn{font-weight:700;color:#555;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .js{font-size:12px;color:var(--text-l);margin-top:2px;white-space:pre-wrap;word-break:break-word;max-height:4.5em;overflow:auto;user-select:text}
+.job .js.err{color:#d0503a}
+.pbar{height:14px;border-radius:8px;background:#e2f1f8;overflow:hidden;margin-top:6px;box-shadow:inset 0 1px 3px rgba(0,0,0,.15)}
+.pbar i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(180deg,#b5efff 0%,#4cc8f2 45%,#1ea0dd 100%);transition:width .5s;position:relative;overflow:hidden}
+.pbar i:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.25) 0 8px,transparent 8px 16px);animation:stripes .8s linear infinite}
+@keyframes stripes{to{background-position:22px 0}}
+.job.pronto .pbar i{background:linear-gradient(180deg,#c8f7b0,#5fcf3c)} .job.pronto .pbar i:after,.job.erro .pbar i:after{display:none}
+.job.erro .pbar i{background:#f2a594;width:100%!important}
+.tag{font-size:11px;font-weight:800;border-radius:8px;padding:2px 8px;background:#e6f6fd;color:var(--blue-d);flex:none}
+.empty-q{text-align:center;color:var(--text-l);padding:6vh 0;font-size:15px}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(40,40,40,.45);display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.modal.show{display:flex}
+.mbox{width:min(560px,88vw);background:linear-gradient(180deg,#fff,#f3f3f3);border-radius:26px;border:3px solid #ddd;box-shadow:0 10px 40px rgba(0,0,0,.35);
+  padding:28px 30px 22px;text-align:center;animation:pop .3s cubic-bezier(.2,1.5,.4,1)}
+.mbox h3{color:var(--blue-d);font-size:22px;margin-bottom:12px}
+.mbox .mtxt{font-size:15px;line-height:1.55;color:#666;text-align:left;max-height:50vh;overflow:auto;user-select:text}
+.mbox .mbtns{display:flex;gap:14px;justify-content:center;margin-top:22px}
+.mbox .pill{min-width:150px;height:56px;font-size:19px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eee}
+.row code{font-size:12px;background:#f3f3f3;border-radius:6px;padding:3px 6px;word-break:break-all}
+
+.toast{position:fixed;left:50%;top:3vh;transform:translate(-50%,-30vh);background:#fff;border:2px solid var(--blue);border-radius:999px;
+  padding:10px 24px;font-weight:700;color:var(--blue-d);box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:60;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+.toast.show{transform:translate(-50%,0)}
+#fade{position:fixed;inset:0;background:#fff;z-index:100;pointer-events:none;transition:opacity .9s}
+#fade.out{opacity:0}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#cfe9f5;border-radius:5px}
+</style>
+</head>
+<body>
+<div id="fade"></div>
+
+<!-- ================================================= MENU -->
+<div id="menu">
+  <div class="grid-wrap"><div class="grid" id="grid"></div></div>
+  <div class="bar">
+    <svg class="shape" viewBox="0 0 1200 200" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="barg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eeeeee"/><stop offset="1" stop-color="#cdcdcd"/></linearGradient>
+      </defs>
+      <path d="M0,18 L300,18 C370,18 395,100 470,104 L730,104 C805,100 830,18 900,18 L1200,18 L1200,200 L0,200 Z" fill="url(#barg)"/>
+      <path d="M0,18 L300,18 C370,18 395,100 470,104 L730,104 C805,100 830,18 900,18 L1200,18" fill="none" stroke="#34beed" stroke-width="3" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="clock" id="clock"></div>
+    <div class="date" id="date"></div>
+    <button class="round" id="btnHome" title="Configurações">
+      <img src="icone.png" alt="SABOR Convert" style="width:88%;height:88%;border-radius:50%;object-fit:cover">
+
+    </button>
+    <button id="btnAdd" title="Adicionar arquivos">
+      <svg viewBox="0 0 44 54" width="44" height="54"><path d="M6 3h22l12 12v34a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#fff" stroke="#34beed" stroke-width="3"/>
+      <path d="M28 3v12h12" fill="none" stroke="#34beed" stroke-width="3"/><path d="M21 22v18M12 31h18" stroke="#34beed" stroke-width="4" stroke-linecap="round"/></svg>
+    </button>
+    <button class="round" id="btnMail" title="Fila de conversões">
+      <svg width="52%" viewBox="0 0 50 36"><rect x="2" y="2" width="46" height="32" rx="4" fill="#9a9a9a"/><path d="M4 5l21 16L46 5" fill="none" stroke="#e8e8e8" stroke-width="3"/></svg>
+      <span class="badge" id="badge">0</span>
+    </button>
+  </div>
+</div>
+
+<!-- ================================================= CANAL CONVERSOR -->
+<div class="channel" id="chConv">
+  <div class="ch-head" id="convHead"><div class="deco"></div><div class="deco2"></div><h1 id="convTitle">Canal Vídeo</h1><p id="convSub"></p></div>
+  <div class="ch-body">
+    <div class="panel files">
+      <h2>Arquivos <span class="sel-target" id="fcount"></span><span class="grow"></span><button class="sbtn" id="btnPick">Arquivos…</button><button class="sbtn" id="btnFolder" title="Converter todos os arquivos de uma pasta (e subpastas)">📁 Pasta…</button><button class="sbtn" id="btnClearFiles">Limpar</button></h2>
+      <div class="drop" id="drop">
+        <div class="hint" id="hint"><b>⇩</b>Clique aqui ou arraste arquivos ou pastas para cá<br><small>para escolher o que converter</small><small>Qualquer formato de áudio, vídeo ou imagem</small></div>
+        <div id="flist"></div>
+      </div>
+    </div>
+    <div class="panel targets">
+      <h2>Converter para <span class="grow"></span><span class="sel-target" id="selTarget">nenhum formato escolhido</span></h2>
+      <div class="tabs" id="tabs"></div>
+      <div class="search" id="searchRow" style="display:none;margin-top:8px">
+        <input type="text" id="search" placeholder="Buscar formato… ou digite qualquer extensão (ex: mxf, nut, caf)">
+        <button class="sbtn" id="btnCustom">Usar</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="opts" id="opts">
+        <div class="opt"><span>Qualidade</span><div class="seg" id="segQ"><button data-v="alta">Alta</button><button data-v="media" class="on">Média</button><button data-v="baixa">Baixa</button></div></div>
+        <div class="opt" id="optRes"><span>Resolução</span><div class="seg" id="segR"><button data-v="orig" class="on">Original</button><button data-v="1080">1080p</button><button data-v="720">720p</button><button data-v="480">480p</button><button data-v="360">360p</button></div></div>
+        <div class="opt" id="optCut"><span>Cortar</span><input class="t" id="cutA" type="text" placeholder="início"><span>→</span><input class="t" id="cutB" type="text" placeholder="fim"></div>
+        <div class="opt" id="optImgSec"><span>Imagem→vídeo</span><input class="t" id="imgSec" type="text" value="5"><span>seg</span></div>
+        <div class="opt" id="optCover"><span>Capa (thumbnail)</span><button class="toggle on" id="tgCover" title="Coloca o thumbnail do vídeo (ou a capa original) como capa do áudio. Funciona em MP3, M4A, FLAC, OGG, OPUS e ALAC."></button></div>
+        <div class="opt" id="optCopy"><span>Sem recodificar</span><button class="toggle" id="tgCopy" title="Só troca o “recipiente” (muito rápido). Funciona quando os codecs são compatíveis."></button></div>
+      </div>
+    </div>
+  </div>
+  <div class="ch-foot">
+    <svg viewBox="0 0 1200 160" preserveAspectRatio="none"><path d="M0,8 L1200,8 L1200,160 L0,160Z" fill="url(#barg)"/><path d="M0,8 L1200,8" stroke="#34beed" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+    <button class="pill" data-back>Menu</button>
+    <button class="pill primary" id="btnGo" disabled>Converter</button>
+  </div>
+</div>
+
+<!-- ================================================= CANAL FILA -->
+<div class="channel" id="chQueue">
+  <div class="ch-head" style="background:linear-gradient(180deg,#35c3f0,#1689cc)"><div class="deco"></div><div class="deco2"></div><h1>Fila de Conversões</h1><p id="qSub"></p></div>
+  <div class="ch-body">
+    <div class="panel" style="flex:1">
+      <h2>Conversões <span class="grow"></span><span class="sel-target" id="outdirLbl"></span><button class="sbtn" id="btnOpenOut">Abrir pasta</button><button class="sbtn" id="btnClearJobs">Limpar concluídas</button></h2>
+      <div class="jobs" id="jobs"></div>
+    </div>
+  </div>
+  <div class="ch-foot">
+    <svg viewBox="0 0 1200 160" preserveAspectRatio="none"><path d="M0,8 L1200,8 L1200,160 L0,160Z" fill="url(#barg)"/><path d="M0,8 L1200,8" stroke="#34beed" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+    <button class="pill" data-back>Menu</button>
+    <button class="pill primary" id="btnMore">Converter mais</button>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="mbox"><h3 id="mTitle"></h3><div class="mtxt" id="mTxt"></div><div class="mbtns" id="mBtns"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================ utilidades */
+const $ = s => document.querySelector(s);
+const api = async (url, body) => {
+  const r = await fetch(url, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  return r.json();
+};
+const fmtTime = s => { if (s == null) return "?"; s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ":" + String(m).padStart(2,"0") : m) + ":" + String(x).padStart(2,"0"); };
+const fmtSize = b => b > 1e9 ? (b/1e9).toFixed(2)+" GB" : b > 1e6 ? (b/1e6).toFixed(1)+" MB" : (b/1e3).toFixed(0)+" KB";
+const parseT = v => { v = (v||"").trim(); if (!v) return 0; const p = v.split(":").map(Number); if (p.some(isNaN)) return 0;
+  return p.reduce((a,b) => a*60 + b, 0); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ============================================================ sons (sintetizados) */
+let SOUND = localStorage.getItem("cc_sound") !== "off";
+let actx;
+function tone(freqs, dur=.06, type="sine", vol=.08, gap=.05){
+  if (!SOUND) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    freqs.forEach((f,i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i*gap;
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+.008); g.gain.exponentialRampToValueAtTime(.0001, t+dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t+dur+.02);
+    });
+  }catch(e){}
+}
+const sHover = () => tone([1760], .045, "sine", .035);
+const sClick = () => tone([880, 1320], .09, "triangle", .07, .045);
+const sBack  = () => tone([1100, 740], .09, "triangle", .06, .05);
+const sDone  = () => tone([784, 988, 1175, 1568], .22, "sine", .06, .09);
+const sErr   = () => tone([300, 220], .2, "square", .03, .12);
+
+/* ============================================================ relógio 7 segmentos */
+const SEG = {0:"abcdef",1:"bc",2:"abged",3:"abgcd",4:"fgbc",5:"afgcd",6:"afgedc",7:"abc",8:"abcdefg",9:"abcdfg"};
+const SEGP = {
+  a:"8,2 36,2 31,7 13,7", b:"37,4 37,34 32,31 32,9", c:"37,38 37,68 32,63 32,41",
+  d:"8,70 36,70 31,65 13,65", e:"2,38 7,41 7,63 2,68", f:"2,4 7,9 7,31 2,34", g:"8,36 13,33 31,33 36,36 31,39 13,39"
+};
+function digit(n){
+  const on = SEG[n] ?? "";
+  return `<svg viewBox="0 0 40 72">${Object.entries(SEGP).map(([k,p]) =>
+    `<polygon points="${p}" fill="${on.includes(k) ? "#8d8d8d" : "rgba(0,0,0,.04)"}"/>`).join("")}</svg>`;
+}
+const DIAS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+function tick(){
+  const d = new Date(), h = String(d.getHours()).padStart(2,"0"), m = String(d.getMinutes()).padStart(2,"0");
+  const colon = `<svg viewBox="0 0 14 72" style="opacity:${d.getSeconds()%2?1:.25}"><circle cx="7" cy="24" r="4" fill="#8d8d8d"/><circle cx="7" cy="50" r="4" fill="#8d8d8d"/></svg>`;
+  $("#clock").innerHTML = digit(h[0]) + digit(h[1]) + colon + digit(m[0]) + digit(m[1]);
+  $("#date").textContent = `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+}
+tick(); setInterval(tick, 1000);
+
+/* ============================================================ canais (tiles) */
+const CHANNELS = {
+  video:   {title:"Canal Vídeo",   sub:"Converta para MP4, MKV, WEBM, AVI, MOV…", cat:"video", grad:"linear-gradient(180deg,#1c8be0,#0b49b3)"},
+  audio:   {title:"Canal Áudio",   sub:"MP3, WAV, OGG, FLAC, AAC, OPUS…",        cat:"audio", grad:"linear-gradient(180deg,#2f9d37,#13691c)"},
+  image:   {title:"Canal Imagem",  sub:"PNG, JPG, WEBP, ICO… ou um quadro de um vídeo", cat:"image", grad:"linear-gradient(180deg,#d99a5d,#a8622c)"},
+  gif:     {title:"GIF Animado",   sub:"Transforme vídeos em GIFs", cat:"image", preset:"gif", grad:"linear-gradient(180deg,#5cc6e8,#f0a35e)"},
+  extract: {title:"Extrair Áudio", sub:"Tire o som de qualquer vídeo", cat:"audio", preset:"mp3", grad:"linear-gradient(180deg,#45cbe9,#1d97c9)"},
+  all:     {title:"Todos os Formatos", sub:"Qualquer formato → qualquer formato", cat:"all", grad:"linear-gradient(180deg,#35c3f0,#1689cc)"},
+};
+const TILES = [
+  {id:"video", cls:"t-video", html:`<div class="film"><i></i></div><div class="play"></div><div class="lbl">Canal Vídeo</div>`},
+  {id:"audio", cls:"t-audio", html:`<div class="eq">${[...Array(7)].map((_,i)=>`<b style="animation-delay:${(i*.13)%0.7}s;animation-duration:${.45+((i*37)%5)/10}s"></b>`).join("")}</div><div class="lbl">Canal Áudio</div>`},
+  {id:"image", cls:"t-image", html:`<div class="ph a"><i></i></div><div class="ph b"><i></i></div><div class="ph c"><i></i></div><div class="lbl">Canal Imagem</div>`},
+  {id:"gif",   cls:"t-gif",   html:`<div class="ball"></div><div class="lbl">GIF Animado</div>`},
+  {id:"extract", cls:"t-extract", html:`<div class="lbl">Extrair Áudio</div><div class="ex"><span>🎞️</span><span class="arr">➜</span><span>🎵</span></div>`},
+  {id:"all", cls:"t-all", html:`<div class="ring"></div><div class="lbl dark">Todos os Formatos</div><div class="all-txt">qualquer ⇄ qualquer<small id="muxCount">centenas de formatos</small></div>`},
+  {id:"queue", cls:"t-queue", html:`<div class="lbl">Fila</div><div class="qbox"><div class="qnum" id="tqNum">0</div><div class="qtxt" id="tqTxt">nenhuma conversão</div><div class="qbar"><i id="tqBar"></i></div></div>`},
+  {id:"folder", cls:"t-folder", html:`<div class="lbl">Pasta de Saída</div><div class="fold"></div>`},
+  {id:"cfg", cls:"t-cfg", html:`<div class="big-word">opções</div><div class="gear"></div>`},
+  {id:"help", cls:"t-help", html:`<div class="big-word">ajuda</div>`},
+  {id:null},{id:null},
+];
+const grid = $("#grid");
+TILES.forEach((t,i) => {
+  const el = document.createElement("div");
+  el.className = "tile " + (t.id ? "func " + t.cls : "empty");
+  el.innerHTML = (t.html || "") + `<div class="gloss"></div>`;
+  if (t.id){
+    el.dataset.id = t.id;
+    el.addEventListener("mouseenter", sHover);
+    el.addEventListener("click", () => openTile(t.id, el));
+  }
+  grid.appendChild(el);
+  setTimeout(() => el.classList.add("in"), 250 + i*55);
+});
+setTimeout(() => $("#fade").classList.add("out"), 60);
+
+/* som de abertura (start.wav) */
+(function startupSound(){
+  if (!SOUND) return;
+  const snd = new Audio("start.wav");
+  snd.volume = 0.9;
+  snd.play().catch(() => {
+    // se o sistema bloquear o som automático, toca no primeiro clique
+    const once = () => { snd.play().catch(()=>{}); removeEventListener("pointerdown", once, true); };
+    addEventListener("pointerdown", once, true);
+  });
+})();
+
+/* ============================================================ transição zoom */
+let currentTile = null, currentScreen = null;
+function zoomIn(screen, tileEl){
+  sClick();
+  currentTile = tileEl; currentScreen = screen;
+  const r = tileEl.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  screen.style.transition = "none";
+  screen.style.transform = `translate(${r.left}px,${r.top}px) scale(${r.width/W},${r.height/H})`;
+  screen.style.borderRadius = "60px"; screen.style.opacity = ".4";
+  screen.classList.add("show");
+  $("#menu").classList.add("dim");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    screen.style.transition = "transform .45s cubic-bezier(.3,.9,.3,1), border-radius .45s, opacity .3s";
+    screen.style.transform = "none"; screen.style.borderRadius = "0"; screen.style.opacity = "1";
+  }));
+}
+function zoomOut(){
+  if (!currentScreen) return;
+  sBack();
+  const s = currentScreen, el = currentTile;
+  const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  s.style.transform = `translate(${r.left}px,${r.top}px) scale(${r.width/W},${r.height/H})`;
+  s.style.borderRadius = "60px"; s.style.opacity = "0";
+  $("#menu").classList.remove("dim");
+  setTimeout(() => { s.classList.remove("show"); }, 430);
+  currentScreen = null;
+}
+document.querySelectorAll("[data-back]").forEach(b => { b.addEventListener("click", zoomOut); b.addEventListener("mouseenter", sHover); });
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ if ($("#modal").classList.contains("show")) closeModal(); else zoomOut(); }});
+const tileEl = id => document.querySelector(`.tile[data-id="${id}"]`);
+
+function openTile(id, el){
+  if (CHANNELS[id]) return openConverter(id, el);
+  if (id === "queue") return openQueue(el);
+  if (id === "folder"){ sClick(); api("/api/open", {});
+    return toast(INFO.save_mode === "same" ? "Os arquivos estão sendo salvos junto dos originais" : "Abrindo pasta de saída…"); }
+  if (id === "cfg"){ sClick(); return openSettings(); }
+  if (id === "help"){ sClick(); return openHelp(); }
+}
+
+/* ============================================================ modal / toast */
+function modal(title, html, buttons=[{t:"OK"}]){
+  $("#mTitle").textContent = title; $("#mTxt").innerHTML = html;
+  const mb = $("#mBtns"); mb.innerHTML = "";
+  buttons.forEach(b => { const x = document.createElement("button"); x.className = "pill" + (b.primary?" primary":""); x.textContent = b.t;
+    x.onmouseenter = sHover; x.onclick = () => { sClick(); if (!b.keep) closeModal(); b.fn && b.fn(); }; mb.appendChild(x); });
+  $("#modal").classList.add("show");
+}
+const closeModal = () => $("#modal").classList.remove("show");
+let toastT;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+
+/* ============================================================ conversor */
+let INFO = {formats:{video:[],audio:[],image:[]}, outdir:""}, MUX = null;
+let files = [], target = null, tabCat = "video", channelId = "video";
+const opts = {quality:"media", resolution:"orig", copy:false, cover:true};
+const COVER_EXTS = ["mp3","m4a","alac","flac","ogg","oga","opus"];
+const DESC = {mp4:"H.264 + AAC",mkv:"Matroska",webm:"VP9 + Opus",avi:"Xvid + MP3",mov:"QuickTime",flv:"Flash",wmv:"Windows Media",mpeg:"MPEG-2",ts:"MPEG-TS",m4v:"iTunes",
+  "3gp":"Celular",ogv:"Theora",mp3:"MPEG áudio",wav:"Sem perda (PCM)",ogg:"Vorbis",flac:"Sem perda",aac:"AAC",m4a:"AAC (Apple)",opus:"Opus",wma:"Windows Media",
+  aiff:"Apple PCM",ac3:"Dolby Digital",amr:"Voz",mka:"Matroska áudio",alac:"Apple Lossless",png:"Sem perda",jpg:"JPEG",webp:"WebP",bmp:"Bitmap",tiff:"TIFF",
+  gif:"Animado",ico:"Ícone",tga:"Targa"};
+
+api("/api/info").then(i => { INFO = i; showOutdir();
+  if (!i.ffmpeg) modal("FFmpeg não encontrado", "O motor de conversão (FFmpeg) não foi encontrado.<br><br>Abra um terminal e rode:<br><code>py -m pip install imageio-ffmpeg</code><br><br>Depois reinicie o SABOR Convert.");
+});
+function showOutdir(){
+  $("#outdirLbl").textContent = INFO.save_mode === "same" ? "Salvando na mesma pasta do original" : INFO.outdir;
+}
+function loadMux(){ if (MUX) return Promise.resolve(MUX); return api("/api/muxers").then(m => { MUX = m; $("#muxCount").textContent = m.length + " formatos"; return m; }); }
+setTimeout(loadMux, 1500);
+
+function openConverter(id, el){
+  const ch = CHANNELS[id]; channelId = id;
+  $("#convTitle").textContent = ch.title; $("#convSub").textContent = ch.sub;
+  $("#convHead").style.background = ch.grad;
+  tabCat = ch.cat === "all" ? "todos" : ch.cat;
+  target = ch.preset || null;
+  if (id === "gif"){ opts.resolution = "orig"; }
+  renderTabs(); renderChips(); updateGo();
+  zoomIn($("#chConv"), el);
+}
+function renderTabs(){
+  const tabs = channelId === "all"
+    ? [["todos","Todos"],["video","Vídeo"],["audio","Áudio"],["image","Imagem"]]
+    : [[CHANNELS[channelId].cat, {video:"Vídeo",audio:"Áudio",image:"Imagem"}[CHANNELS[channelId].cat]], ["todos","Todos os formatos"]];
+  $("#tabs").innerHTML = tabs.map(([k,l]) => `<button class="tab ${k===tabCat?"on":""}" data-k="${k}">${l}</button>`).join("");
+  $("#tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => { sClick(); tabCat = b.dataset.k; renderTabs(); renderChips(); });
+  $("#searchRow").style.display = tabCat === "todos" ? "flex" : "none";
+}
+async function renderChips(){
+  const box = $("#chips");
+  let list;
+  if (tabCat === "todos"){
+    box.innerHTML = `<div style="grid-column:1/-1;color:#999;padding:10px">Carregando a lista completa do FFmpeg…</div>`;
+    const m = await loadMux();
+    const q = $("#search").value.trim().toLowerCase().replace(/^\./,"");
+    const common = [...INFO.formats.video, ...INFO.formats.audio, ...INFO.formats.image];
+    const seen = new Set(); list = [];
+    common.forEach(e => { seen.add(e); list.push({ext:e, desc:DESC[e]||""}); });
+    m.forEach(x => { if (!seen.has(x.ext)){ seen.add(x.ext); list.push({ext:x.ext, desc:x.desc, muxer:x.muxer}); }});
+    if (q) list = list.filter(x => x.ext.includes(q) || (x.desc||"").toLowerCase().includes(q));
+    if (q && !list.some(x => x.ext === q) && /^[a-z0-9_]+$/.test(q)) list.unshift({ext:q, desc:"extensão digitada"});
+  } else {
+    list = (INFO.formats[tabCat] || []).map(e => ({ext:e, desc:DESC[e]||""}));
+  }
+  box.innerHTML = list.map(x => `<button class="chip ${target===x.ext?"on":""}" data-e="${esc(x.ext)}" data-m="${esc(x.muxer||"")}" title="${esc(x.desc)}">.${esc(x.ext)}<small>${esc(x.desc)}</small></button>`).join("")
+    || `<div style="grid-column:1/-1;color:#999;padding:10px">Nenhum formato encontrado.</div>`;
+  box.querySelectorAll(".chip").forEach(c => { c.onmouseenter = sHover; c.onclick = () => { sClick(); target = c.dataset.e; opts.muxer = c.dataset.m || ""; renderChips(); updateGo(); }; });
+}
+$("#search").addEventListener("input", () => renderChips());
+$("#btnCustom").onclick = () => { const v = $("#search").value.trim().toLowerCase().replace(/^\./,""); if (/^[a-z0-9_]+$/.test(v)){ sClick(); target = v; opts.muxer=""; renderChips(); updateGo(); } else sErr(); };
+
+const CAT = e => ["mp3","wav","ogg","flac","aac","m4a","opus","wma","aiff","ac3","amr","mka","alac","mp2","oga","caf"].includes(e) ? "audio"
+  : ["png","jpg","jpeg","webp","bmp","tiff","tif","gif","ico","tga"].includes(e) ? "image"
+  : ["mp4","mkv","webm","avi","mov","flv","wmv","mpeg","mpg","ts","m4v","3gp","ogv"].includes(e) ? "video" : "other";
+
+function updateGo(){
+  $("#selTarget").innerHTML = target ? `saída: <b>.${esc(target)}</b>` : "nenhum formato escolhido";
+  const c = target ? CAT(target) : "video";
+  $("#optRes").style.display = (c === "audio") ? "none" : "flex";
+  $("#optCut").style.display = "flex";
+  $("#optImgSec").style.display = (c === "video" && files.some(f => f.info && f.info.is_image)) ? "flex" : "none";
+  $("#optCopy").style.display = (c === "video" || c === "other") ? "flex" : "none";
+  $("#optCover").style.display = (target && COVER_EXTS.includes(target)) ? "flex" : "none";
+  $("#fcount").textContent = files.length ? `(${files.length})` : "";
+  $("#btnGo").disabled = !(target && files.length && !files.some(f => f.uploading));
+  $("#hint").style.display = files.length ? "none" : "flex";
+}
+document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("button").forEach(b => b.onclick = () => {
+  sClick(); seg.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on");
+  opts[seg.id === "segQ" ? "quality" : "resolution"] = b.dataset.v;
+}));
+$("#tgCopy").onclick = () => { sClick(); opts.copy = !opts.copy; $("#tgCopy").classList.toggle("on", opts.copy); };
+$("#tgCover").onclick = () => { sClick(); opts.cover = !opts.cover; $("#tgCover").classList.toggle("on", opts.cover); };
+
+/* --- lista de arquivos */
+function kind(info){ if (!info || !info.ok) return ["x","?"]; if (info.is_image) return ["i","IMG"]; if (info.has_video) return ["v","VID"]; if (info.has_audio) return ["a","AUD"]; return ["x","?"]; }
+function describe(f){
+  const d = describe2(f);
+  return f.subdir ? `📁 ${f.subdir} · ${d}` : d;
+}
+function describe2(f){
+  if (f.uploading) return `enviando… ${Math.round(f.pct*100)}%`;
+  const i = f.info; if (!i || !i.ok) return "formato não reconhecido pelo FFmpeg";
+  const parts = [];
+  if (i.is_image) parts.push(`Imagem ${i.width||"?"}×${i.height||"?"}`);
+  else {
+    if (i.has_video) parts.push(`Vídeo ${i.width||"?"}×${i.height||"?"} (${i.vcodec})`);
+    if (i.has_audio) parts.push(`Áudio (${i.acodec})`);
+    if (i.duration) parts.push(fmtTime(i.duration));
+    if (i.has_cover) parts.push("com capa");
+  }
+  return parts.join(" · ");
+}
+function renderFiles(){
+  $("#flist").innerHTML = files.map((f,ix) => { const [k,l] = f.uploading ? ["up","…"] : kind(f.info);
+    return `<div class="fcard"><div class="ficon ${k}">${l}</div><div class="fmeta"><div class="fname" title="${esc(f.name)}">${esc(f.name)}</div><div class="fdesc">${esc(describe(f))}</div></div><button class="xbtn" data-ix="${ix}">×</button></div>`; }).join("");
+  $("#flist").querySelectorAll(".xbtn").forEach(b => b.onclick = () => { sBack(); files.splice(+b.dataset.ix,1); renderFiles(); });
+  updateGo();
+}
+let picking = false;
+async function pickFiles(){
+  if (picking) return;  // evita abrir duas janelas ao clicar várias vezes
+  picking = true;
+  sClick(); toast("Abrindo seletor de arquivos…");
+  try {
+    const r = await api("/api/pick", {});
+    if (r.length){ files.push(...r); renderFiles(); sDone(); }
+  } finally { picking = false; }
+}
+$("#btnPick").onclick = e => { e.stopPropagation(); pickFiles(); };
+async function pickFolder(){
+  if (picking) return;
+  picking = true;
+  sClick(); toast("Escolha a pasta…");
+  try {
+    const r = await api("/api/pickfolder", {});
+    if (r.folder){
+      if (r.files.length){ files.push(...r.files); renderFiles(); sDone(); toast(`${r.files.length} arquivo(s) encontrados na pasta`); }
+      else { sErr(); toast("Nenhum arquivo de áudio, vídeo ou imagem nessa pasta"); }
+    }
+  } finally { picking = false; }
+}
+$("#btnFolder").onclick = e => { e.stopPropagation(); pickFolder(); };
+$("#btnClearFiles").onclick = e => { e.stopPropagation(); sBack(); files = []; renderFiles(); };
+$("#btnAdd").onclick = async () => { sHover(); const el = tileEl("all"); if (!currentScreen) openConverter("all", el); setTimeout(pickFiles, 500); };
+$("#btnAdd").onmouseenter = sHover;
+
+function uploadFile(file, subdir=""){
+  const entry = {name:file.name, uploading:true, pct:0, subdir};
+  files.push(entry); renderFiles();
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/upload?name=" + encodeURIComponent(file.name));
+  xhr.upload.onprogress = e => { if (e.lengthComputable){ entry.pct = e.loaded/e.total; const i = files.indexOf(entry);
+    const d = $("#flist").children[i]; if (d) d.querySelector(".fdesc").textContent = describe(entry); } };
+  xhr.onload = () => { try{ const r = JSON.parse(xhr.responseText); Object.assign(entry, r, {uploading:false, subdir}); }catch(e){ files.splice(files.indexOf(entry),1); } renderFiles(); };
+  xhr.onerror = () => { files.splice(files.indexOf(entry),1); renderFiles(); sErr(); };
+  xhr.send(file);
+}
+const drop = $("#drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+// sem stopPropagation: o evento precisa chegar ao document, onde o WebView2 informa o caminho real
+drop.addEventListener("drop", e => { sClick(); handleDrop(e.dataTransfer); });
+// clicar em qualquer espaço vazio da área abre o seletor de arquivos
+drop.addEventListener("click", e => { if (!e.target.closest(".fcard")) pickFiles(); });
+drop.addEventListener("mouseenter", () => drop.classList.add("hov"));
+drop.addEventListener("mouseleave", () => drop.classList.remove("hov"));
+// arrastar direto no menu abre o canal "Todos os formatos"
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if (!currentScreen && e.dataTransfer.files.length){ openConverter("all", tileEl("all")); handleDrop(e.dataTransfer); }});
+
+// arrastar pastas: percorre subpastas e envia só arquivos de mídia
+const MEDIA_RE = /\.(mp4|mkv|webm|avi|mov|flv|wmv|mpe?g|ts|mts|m2ts|m4v|3gp|3g2|ogv|vob|asf|f4v|mxf|divx|rmvb?|mp3|wav|ogg|oga|flac|aac|m4a|m4b|opus|wma|aiff?|ac3|amr|mka|alac|mp2|caf|wv|ape|weba|png|jpe?g|jfif|webp|bmp|tiff?|gif|ico|tga|heic|avif)$/i;
+async function handleDrop(dt){
+  // pega tudo agora: o dataTransfer deixa de valer depois do evento
+  const entries = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const plain = [...dt.files];
+  const names = entries.length ? entries.map(e => e.name) : plain.map(f => f.name);
+  if (!names.length) return;
+  // na janela do programa: pede ao WebView2 o caminho real de cada item (um por vez,
+  // para que um item que falhe — ex.: pasta — não impeça os outros)
+  const sent = [];
+  const wv = window.chrome && window.chrome.webview;
+  if (wv && wv.postMessageWithAdditionalObjects){
+    plain.forEach(f => { try { wv.postMessageWithAdditionalObjects("FilesDropped", [f]); sent.push(f.name); } catch(e){} });
+  }
+  let missing = names.filter(n => !sent.includes(n));
+  if (sent.length) try {
+    // o servidor recebe do WebView2 o caminho real (sem copiar o arquivo)
+    const r = await api("/api/dropped", {names: sent});
+    if (r.items.length){ files.push(...r.items); renderFiles(); sDone(); }
+    missing = missing.concat(r.missing);
+  } catch(e){ missing = names; }
+  if (!missing.length) return;
+  if (!entries.length){ plain.filter(f => missing.includes(f.name)).forEach(f => uploadFile(f)); return; }
+  entries.filter(en => missing.includes(en.name)).forEach(en => {
+    if (en.isFile) en.file(f => uploadFile(f));
+    else if (en.isDirectory) walkDir(en, en.name);
+  });
+}
+function walkDir(dir, path){
+  const reader = dir.createReader();
+  const readAll = () => reader.readEntries(list => {
+    if (!list.length) return;
+    list.forEach(en => {
+      if (en.isFile){ if (MEDIA_RE.test(en.name)) en.file(f => uploadFile(f, path)); }
+      else if (en.isDirectory) walkDir(en, path + "/" + en.name);
+    });
+    readAll();  // readEntries devolve em lotes
+  });
+  readAll();
+}
+
+$("#btnGo").onclick = async () => {
+  const ok = files.filter(f => f.path);
+  const body = {items: ok.map(f => ({path:f.path, name:f.name, subdir:f.subdir||""})), to: target,
+    opts: {...opts, start: parseT($("#cutA").value), end: parseT($("#cutB").value), image_seconds: parseFloat($("#imgSec").value) || 5}};
+  await api("/api/convert", body);
+  sDone(); toast(`${ok.length} arquivo(s) na fila → .${target}`);
+  files = []; renderFiles(); $("#cutA").value = ""; $("#cutB").value = "";
+  // troca para a fila
+  const s = $("#chConv"); s.classList.remove("show"); s.style.transform = "none";
+  currentScreen = $("#chQueue"); currentTile = tileEl("queue");
+  currentScreen.style.transition = "none"; currentScreen.style.transform = "none"; currentScreen.style.opacity = "1"; currentScreen.style.borderRadius = "0";
+  currentScreen.classList.add("show"); refreshJobs();
+};
+$("#btnGo").onmouseenter = sHover;
+
+/* ============================================================ fila */
+let JOBS = [], notified = new Set(), firstPoll = true;
+function openQueue(el){ refreshJobs(); zoomIn($("#chQueue"), el); }
+$("#btnMore").onclick = () => { sClick(); $("#chQueue").classList.remove("show"); currentScreen = null; $("#menu").classList.remove("dim"); openConverter("all", tileEl("all")); };
+$("#btnMore").onmouseenter = sHover;
+$("#btnOpenOut").onclick = () => { sClick(); api("/api/open", {}); };
+$("#btnClearJobs").onclick = async () => { sBack(); await api("/api/clear", {}); refreshJobs(); };
+$("#btnMail").onclick = () => { if (!currentScreen) openQueue($("#btnMail")); };
+$("#btnMail").onmouseenter = sHover; $("#btnHome").onmouseenter = sHover;
+$("#btnHome").onclick = () => { sClick(); openSettings(); };
+
+async function refreshJobs(){
+  try { JOBS = await api("/api/jobs"); } catch(e){ return; }
+  const active = JOBS.filter(j => j.status === "convertendo" || j.status === "na fila");
+  const done = JOBS.filter(j => j.status === "pronto");
+  JOBS.forEach(j => { if (!firstPoll && !notified.has(j.id) && (j.status === "pronto" || j.status === "erro")){
+    if (j.status === "pronto"){ sDone(); toast(`Pronto: ${j.out.split(/[\\/]/).pop()}`); } else sErr(); }
+    if (j.status === "pronto" || j.status === "erro") notified.add(j.id); });
+  firstPoll = false;
+  // tile + badge
+  $("#tqNum").textContent = active.length ? active.length : done.length;
+  $("#tqTxt").textContent = active.length ? "convertendo agora" : done.length ? "conversões prontas" : "nenhuma conversão";
+  const cur = JOBS.find(j => j.status === "convertendo");
+  $("#tqBar").style.width = (cur ? cur.progress*100 : (done.length && !active.length ? 100 : 0)) + "%";
+  const b = $("#badge"); b.textContent = active.length || done.length; b.style.display = (active.length || done.length) ? "flex" : "none";
+  b.style.background = active.length ? "#f0a030" : "var(--blue)";
+  $("#qSub").textContent = active.length ? `${active.length} em andamento` : `${done.length} pronta(s)`;
+  if (!$("#chQueue").classList.contains("show")) return;
+  const box = $("#jobs");
+  if (!JOBS.length){ box.innerHTML = `<div class="empty-q">Nenhuma conversão ainda.<br>Escolha um canal no menu para começar!</div>`; return; }
+  box.innerHTML = [...JOBS].reverse().map(j => {
+    let st = "";
+    if (j.status === "pronto") st = `✔ Salvo em ${esc(j.out)} · ${fmtSize(j.size||0)} · ${((j.ended-j.started)||0).toFixed(1)}s${j.cover ? " · 🖼️ com capa" : ""}`;
+    else if (j.status === "erro") st = esc(j.error);
+    else if (j.status === "convertendo") st = `Convertendo… ${Math.round(j.progress*100)}%`;
+    else st = j.status;
+    const btns = j.status === "pronto" ? `<button class="sbtn" data-open="${j.id}">Mostrar</button>`
+      : (j.status === "convertendo" || j.status === "na fila") ? `<button class="sbtn" data-cancel="${j.id}">Cancelar</button>` : "";
+    return `<div class="job ${j.status}"><span class="tag">.${esc(j.to)}</span><div class="jm"><div class="jn">${esc(j.name)}</div>
+      <div class="js ${j.status==="erro"?"err":""}">${st}</div><div class="pbar"><i style="width:${(j.status==="pronto"?1:j.progress)*100}%"></i></div></div>${btns}</div>`;
+  }).join("");
+  box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { sClick(); api("/api/open", {id:b.dataset.open}); });
+  box.querySelectorAll("[data-cancel]").forEach(b => b.onclick = () => { sBack(); api("/api/cancel", {id:b.dataset.cancel}).then(refreshJobs); });
+}
+setInterval(refreshJobs, 800);
+setInterval(() => fetch("/api/ping").catch(()=>{}), 4000); fetch("/api/ping");
+
+/* ============================================================ opções / ajuda */
+function openSettings(){
+  modal("Opções", `
+    <div class="row"><span>Onde salvar os arquivos convertidos</span>
+      <div class="seg" id="segSave"><button data-v="folder" class="${INFO.save_mode!=="same"?"on":""}">Pasta de saída</button><button data-v="same" class="${INFO.save_mode==="same"?"on":""}">Mesma pasta do original</button></div></div>
+    <div class="row" id="rowOut" style="${INFO.save_mode==="same"?"opacity:.45":""}"><span>Pasta de saída<br><code id="odir">${esc(INFO.outdir)}</code>
+      <br><small id="saveNote" style="color:#999">${INFO.save_mode==="same" ? (INFO.native ? "Usada só se não der para saber onde está o original." : "Usada para arquivos arrastados (no navegador não dá para saber onde está o original).") : ""}</small></span><button class="sbtn" id="chgDir">Alterar…</button></div>
+    <div class="row"><span>Sons da interface</span><button class="toggle ${SOUND?"on":""}" id="tgSnd"></button></div>
+    <div class="row"><span>Fechar o SABOR Convert</span><button class="sbtn" id="quitBtn">Sair</button></div>`,
+    [{t:"Fechar", primary:true}]);
+  $("#chgDir").onclick = async () => { toast("Escolha a pasta na janela que abriu…"); const r = await api("/api/outdir", {}); INFO.outdir = r.outdir; $("#odir").textContent = r.outdir; showOutdir(); };
+  $("#segSave").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    sClick();
+    const r = await api("/api/settings", {save_mode: b.dataset.v});
+    INFO.save_mode = r.save_mode; showOutdir();
+    $("#segSave").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === r.save_mode));
+    const same = r.save_mode === "same";
+    $("#rowOut").style.opacity = same ? ".45" : "";
+    $("#saveNote").textContent = same ? (INFO.native ? "Usada só se não der para saber onde está o original." : "Usada para arquivos arrastados (no navegador não dá para saber onde está o original).") : "";
+    toast(same ? "Salvando na mesma pasta do arquivo original" : "Salvando na pasta de saída");
+  });
+  $("#tgSnd").onclick = () => { SOUND = !SOUND; localStorage.setItem("cc_sound", SOUND?"on":"off"); $("#tgSnd").classList.toggle("on", SOUND); sClick(); };
+  $("#quitBtn").onclick = () => { api("/api/quit", {}); document.body.innerHTML = `<div style="display:flex;height:100%;align-items:center;justify-content:center;font-size:24px;color:#999">Até logo! Pode fechar esta janela.</div>`; setTimeout(() => window.close(), 600); };
+}
+function openHelp(){
+  modal("Como usar", `
+    <b>1.</b> Escolha um canal no menu (Vídeo, Áudio, Imagem, GIF…).<br>
+    <b>2.</b> Clique na área da esquerda, use <i>Arquivos…</i> / <i>Pasta inteira…</i>, ou arraste arquivos e pastas.<br>
+    <b>3.</b> Escolha o formato de saída e clique em <b>Converter</b>.<br><br>
+    <b>Qualquer → qualquer:</b> no canal <i>Todos os Formatos</i> você encontra todos os formatos que o FFmpeg sabe gravar — e pode digitar qualquer extensão.<br><br>
+    <b>Truques:</b><br>
+    • Vídeo → imagem tira um quadro (use “Cortar início” para escolher o segundo).<br>
+    • Áudio → vídeo gera um vídeo com a forma de onda animada.<br>
+    • Áudio → imagem desenha a forma de onda.<br>
+    • Vídeo → MP3/M4A/FLAC/OGG/OPUS leva o thumbnail do vídeo como capa (opção “Capa”).<br>
+    • “Pasta inteira…” converte tudo de uma pasta (e subpastas), mantendo a organização na pasta de saída.<br>
+    • Imagem → vídeo cria um vídeo parado de N segundos.<br>
+    • “Sem recodificar” troca só o recipiente (ex: MKV → MP4) em segundos.<br>
+    • Arraste arquivos direto no menu para abrir o conversor.<br>
+    • Os arquivos prontos vão para a <i>Pasta de Saída</i> — ou, se preferir, para a mesma pasta do original (em <i>Opções</i>).`, [{t:"Entendi", primary:true}]);
+}
+</script>
+</body>
+</html>

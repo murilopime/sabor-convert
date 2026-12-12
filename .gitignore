@@ -1,0 +1,7 @@
+dist/
+build/
+__pycache__/
+*.spec
+ffmpeg.exe
+config.json
+muxers_cache.json
