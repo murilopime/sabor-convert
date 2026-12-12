@@ -16,6 +16,7 @@ Requisito: Windows 10 ou 11 (usa o Microsoft Edge WebView2, que já vem no Windo
 
 - **Qualquer formato para qualquer formato**: vídeo (MP4, MKV, WEBM, AVI, MOV…), áudio (MP3, WAV, OGG, FLAC, AAC, OPUS…) e imagem (PNG, JPG, WEBP, GIF, ICO…), além de todos os outros formatos que o FFmpeg sabe gravar.
 - **Capa no áudio**: ao tirar o áudio de um vídeo, o thumbnail do vídeo vira a capa do MP3/M4A/FLAC/OGG/OPUS.
+- **Várias faixas de áudio**: em vídeos/áudios com mais de uma faixa (ex.: gravação do OBS com jogo + microfone), mostra as faixas e deixa escolher entre juntar tudo numa faixa só ou manter separado.
 - **Pasta inteira**: converte todos os arquivos de uma pasta (e subpastas) de uma vez.
 - **Onde salvar**: numa pasta de saída ou na mesma pasta do arquivo original (em Opções).
 - **Truques entre tipos**: vídeo → GIF animado, vídeo → imagem (um quadro), áudio → vídeo com a onda sonora, imagem → vídeo.

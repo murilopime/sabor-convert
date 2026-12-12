@@ -186,6 +186,15 @@ input[type=text]{cursor:text}
 .fmeta{flex:1;min-width:0}
 .fname{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#555}
 .fdesc{font-size:12px;color:var(--text-l)}
+.tbadge{margin-top:4px;border:2px solid #c5e8f6;background:#effaff;color:var(--blue-d);border-radius:999px;padding:1px 10px;font-size:11.5px;font-weight:700;font-family:inherit}
+.tbadge:hover{border-color:var(--blue)}
+.trk{display:flex;align-items:center;gap:10px;padding:9px 12px;margin:6px 0;border:2px solid #e3e3e3;border-radius:14px;background:#fff;cursor:var(--hand)}
+.trk:hover{border-color:var(--blue-l)}
+.trk input{width:20px;height:20px;accent-color:var(--blue);flex:none}
+.trk b{color:#555}.trk small{color:#999}
+.tnote{font-size:12.5px;color:#999;margin-top:10px;line-height:1.45}
+.tall{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:#666}
+.tall input{width:18px;height:18px;accent-color:var(--blue)}
 .xbtn{border:none;background:#eee;color:#999;width:26px;height:26px;border-radius:50%;font-weight:800;flex:none}
 .xbtn:hover{background:#ffdfdf;color:#d44}
 .sbtn{white-space:nowrap;border:2px solid #cfcfcf;background:linear-gradient(180deg,#fff,#ececec);border-radius:999px;padding:5px 14px;font-size:13px;font-weight:700;color:#777}
@@ -601,9 +610,58 @@ function describe2(f){
 }
 function renderFiles(){
   $("#flist").innerHTML = files.map((f,ix) => { const [k,l] = f.uploading ? ["up","…"] : kind(f.info);
-    return `<div class="fcard"><div class="ficon ${k}">${l}</div><div class="fmeta"><div class="fname" title="${esc(f.name)}">${esc(f.name)}</div><div class="fdesc">${esc(describe(f))}</div></div><button class="xbtn" data-ix="${ix}">×</button></div>`; }).join("");
-  $("#flist").querySelectorAll(".xbtn").forEach(b => b.onclick = () => { sBack(); files.splice(+b.dataset.ix,1); renderFiles(); });
+    const badge = multiTrack(f) ? `<br><button class="tbadge" data-ix="${ix}">🎚️ ${trackLabel(f)}</button>` : "";
+    return `<div class="fcard"><div class="ficon ${k}">${l}</div><div class="fmeta"><div class="fname" title="${esc(f.name)}">${esc(f.name)}</div><div class="fdesc">${esc(describe(f))}</div>${badge}</div><button class="xbtn" data-ix="${ix}">×</button></div>`; }).join("");
+  $("#flist").querySelectorAll(".xbtn").forEach(b => b.onclick = e => { e.stopPropagation(); sBack(); files.splice(+b.dataset.ix,1); renderFiles(); });
+  $("#flist").querySelectorAll(".tbadge").forEach(b => b.onclick = e => { e.stopPropagation(); sClick(); askTracks(files[+b.dataset.ix], false); });
   updateGo();
+  setTimeout(askNextTracks, 60);
+}
+
+/* ---------- faixas de áudio: juntar ou deixar separado ---------- */
+const multiTrack = f => !f.uploading && f.info && (f.info.audio_tracks || []).length > 1;
+function trackLabel(f){
+  const n = f.info.audio_tracks.length, a = f.audio;
+  if (!a) return `${n} faixas de áudio · escolher`;
+  const sel = a.tracks.length;
+  if (a.mode === "mix") return `${sel === n ? "todas as " + n : sel} faixas · juntas`;
+  if (sel === 1) return `só a faixa ${a.tracks[0] + 1}`;
+  return `${sel === n ? "todas as " + n : sel} faixas · separadas`;
+}
+function trackName(t){
+  const extra = [t.lang, [t.codec, t.channels].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  return `<b>Faixa ${t.index + 1}${t.title ? " — " + esc(t.title) : ""}</b>${t.default ? " <small>(padrão)</small>" : ""}<br><small>${esc(extra)}</small>`;
+}
+function askNextTracks(){
+  if ($("#modal").classList.contains("show")) return;
+  const f = files.find(x => multiTrack(x) && !x.audio && !x.tracksAsked);
+  if (f) askTracks(f, true);
+}
+function askTracks(f, auto){
+  f.tracksAsked = true;
+  const tracks = f.info.audio_tracks;
+  const chosen = f.audio ? f.audio.tracks : tracks.map(t => t.index);
+  const others = auto ? files.filter(x => x !== f && multiTrack(x) && !x.audio && !x.tracksAsked) : [];
+  const html = `<b>${esc(f.name)}</b> tem ${tracks.length} faixas de áudio. Quais você quer usar?
+    <div id="trkList">${tracks.map(t => `<label class="trk"><input type="checkbox" value="${t.index}" ${chosen.includes(t.index) ? "checked" : ""}><span>${trackName(t)}</span></label>`).join("")}</div>
+    <div class="tnote"><b>Juntar:</b> as faixas marcadas viram uma faixa só (ex.: jogo + microfone).<br>
+    <b>Deixar separado:</b> em vídeo (MP4, MKV…) cada faixa continua separada dentro do arquivo; em áudio (MP3, WAV…) cada faixa vira um arquivo próprio.</div>
+    ${others.length ? `<label class="tall"><input type="checkbox" id="trkAll" checked> Usar a mesma escolha para os outros ${others.length} arquivo(s) com várias faixas</label>` : ""}`;
+  const apply = mode => {
+    let sel = [...document.querySelectorAll("#trkList input:checked")].map(i => +i.value);
+    if (!sel.length) sel = tracks.map(t => t.index);
+    const all = sel.length === tracks.length;
+    f.audio = {mode, tracks: sel};
+    const toAll = document.getElementById("trkAll");
+    if (toAll && toAll.checked) others.forEach(o => {
+      const n = o.info.audio_tracks.length;
+      const s2 = all ? [...Array(n).keys()] : sel.filter(t => t < n);
+      o.audio = {mode, tracks: s2.length ? s2 : [...Array(n).keys()]};
+      o.tracksAsked = true;
+    });
+    renderFiles();
+  };
+  modal("🎚️ Faixas de áudio", html, [{t:"Juntar tudo", primary:true, fn:() => apply("mix")}, {t:"Deixar separado", fn:() => apply("separate")}]);
 }
 let picking = false;
 async function pickFiles(){
@@ -701,7 +759,7 @@ function walkDir(dir, path){
 
 $("#btnGo").onclick = async () => {
   const ok = files.filter(f => f.path);
-  const body = {items: ok.map(f => ({path:f.path, name:f.name, subdir:f.subdir||""})), to: target,
+  const body = {items: ok.map(f => ({path:f.path, name:f.name, subdir:f.subdir||"", ...(f.audio ? {audio:f.audio} : {})})), to: target,
     opts: {...opts, start: parseT($("#cutA").value), end: parseT($("#cutB").value), image_seconds: parseFloat($("#imgSec").value) || 5}};
   await api("/api/convert", body);
   sDone(); toast(`${ok.length} arquivo(s) na fila → .${target}`);
@@ -796,6 +854,7 @@ function openHelp(){
     • Áudio → vídeo gera um vídeo com a forma de onda animada.<br>
     • Áudio → imagem desenha a forma de onda.<br>
     • Vídeo → MP3/M4A/FLAC/OGG/OPUS leva o thumbnail do vídeo como capa (opção “Capa”).<br>
+    • Vídeos ou áudios com várias faixas de som (ex.: gravação do OBS com jogo + microfone): o programa mostra as faixas e pergunta se quer juntar ou deixar separado. Dá para mudar depois clicando em 🎚️ no arquivo.<br>
     • “Pasta inteira…” converte tudo de uma pasta (e subpastas), mantendo a organização na pasta de saída.<br>
     • Imagem → vídeo cria um vídeo parado de N segundos.<br>
     • “Sem recodificar” troca só o recipiente (ex: MKV → MP4) em segundos.<br>

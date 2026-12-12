@@ -182,9 +182,29 @@ def probe(path):
     m = re.search(r"Duration: (\d+:\d+:\d+(?:\.\d+)?)", err)
     if m:
         info["duration"] = parse_time(m.group(1))
+    tracks = []
+    cur = None  # faixa de áudio cujo bloco "Metadata" estamos lendo
     for line in err.splitlines():
+        if cur is not None and "Stream #" not in line:
+            mm = re.match(r"\s+(title|handler_name)\s*:\s*(.+)$", line)
+            if mm:
+                val = mm.group(2).strip()
+                generic = val.lower() in ("soundhandler", "sound media handler", "core media audio", "")
+                if mm.group(1) == "title" or (not cur["title"] and not generic):
+                    cur["title"] = val
+            continue
         if "Stream #" not in line:
             continue
+        cur = None
+        if "Audio:" in line:
+            lm = re.search(r"Stream #\d+:\d+(?:\[[^\]]*\])?\((\w+)\)", line)
+            am = re.search(r"Audio: (\w+)", line)
+            ch = re.search(r"Hz, ([^,]+)", line)
+            cur = {"index": len(tracks), "codec": am.group(1) if am else "",
+                   "lang": (lm.group(1) if lm else "") if not (lm and lm.group(1) == "und") else "",
+                   "channels": ch.group(1).strip() if ch else "", "title": "",
+                   "default": "(default)" in line}
+            tracks.append(cur)
         if "Video:" in line and "attached pic" in line:
             info["has_cover"] = True
         if "Video:" in line and "attached pic" not in line:
@@ -200,6 +220,7 @@ def probe(path):
             am = re.search(r"Audio: (\w+)", line)
             if am and not info["acodec"]:
                 info["acodec"] = am.group(1)
+    info["audio_tracks"] = tracks
     fmt = info["format"]
     if info["has_video"] and not info["has_audio"] and (
             fmt.endswith("_pipe") or fmt.startswith("image2") or fmt in ("png", "bmp", "tiff", "ico")):
@@ -282,6 +303,25 @@ def ogg_cover_metadata(src, thumb, workdir):
     return str(meta)
 
 
+def audio_plan(info, opts):
+    """Como tratar as faixas de áudio: ('default'|'mix'|'single'|'separate', [faixas escolhidas])."""
+    n = len(info.get("audio_tracks") or [])
+    a = opts.get("audio") or {}
+    sel = [t for t in (a.get("tracks") or []) if isinstance(t, int) and 0 <= t < n] or list(range(n))
+    mode = a.get("mode") or "default"
+    if mode == "mix" and len(sel) < 2:
+        mode = "single" if sel else "default"
+    if mode == "separate" and len(sel) == 1:
+        mode = "single"
+    return mode, sel
+
+
+def mix_graph(sel, out="[aout]"):
+    """Junta as faixas escolhidas numa só (sem baixar o volume de cada uma)."""
+    ins = "".join(f"[0:a:{t}]" for t in sel)
+    return f"{ins}amix=inputs={len(sel)}:duration=longest:normalize=0{out}"
+
+
 def build_command(src, dst, ext, info, opts, thumb=None, workdir=None):
     ext = ext.lower()
     cat = category_of(ext)
@@ -295,15 +335,25 @@ def build_command(src, dst, ext, info, opts, thumb=None, workdir=None):
     if end > 0 and end > start:
         post += ["-t", f"{end - start:.3f}"]
 
-    if opts.get("copy"):
-        return pre + ["-i", src] + post + ["-map", "0", "-c", "copy", dst]
+    amode, asel = audio_plan(info, opts)
+    if opts.get("copy") and amode != "mix":
+        if amode in ("single", "separate"):
+            maps = ["-map", "0:v?", "-map", "0:s?"] + [x for t in asel for x in ("-map", f"0:a:{t}")]
+        else:
+            maps = ["-map", "0"]
+        return pre + ["-i", src] + post + maps + ["-c", "copy", dst]
 
     # ------------------------------------------------ AUDIO
     if cat == "audio":
         if not info["has_audio"]:
             raise ValueError("Este arquivo não tem áudio para extrair.")
         abr = {"alta": "320k", "media": "192k", "baixa": "128k"}[q]
-        a = ["-vn", "-map", "0:a:0"]
+        if amode == "mix":
+            a = ["-vn", "-filter_complex", mix_graph(asel), "-map", "[aout]"]
+        elif amode in ("single", "separate"):
+            a = ["-vn", "-map", f"0:a:{asel[0]}"]
+        else:
+            a = ["-vn", "-map", "0:a:0"]
         if ext == "mp3":
             a += ["-c:a", "libmp3lame", "-b:a", abr]
         elif ext in ("ogg", "oga"):
@@ -320,6 +370,9 @@ def build_command(src, dst, ext, info, opts, thumb=None, workdir=None):
             a += ["-c:a", "ac3", "-b:a", {"alta": "448k", "media": "384k", "baixa": "192k"}[q]]
         elif ext == "amr":
             a += ["-c:a", "libopencore_amrnb", "-ar", "8000", "-ac", "1"]
+        elif ext == "flac":
+            # frame_size fixo: algumas faixas AAC chegam com blocos minúsculos que o encoder FLAC recusa
+            a += ["-c:a", "flac", "-frame_size", "4096"]
         elif ext in ("wav", "aiff", "aif"):
             a += ["-c:a", "pcm_s16le" if ext == "wav" else "pcm_s16be"]
 
@@ -410,13 +463,25 @@ def build_command(src, dst, ext, info, opts, thumb=None, workdir=None):
         if not info["has_video"] and info["has_audio"]:
             h = int(opts.get("resolution")) if str(opts.get("resolution") or "").isdigit() else 720
             w = int(h * 16 / 9) // 2 * 2
-            fc = (f"[0:a]showwaves=s={w}x{h}:mode=cline:rate=30:colors=0x34BEED,"
-                  f"format=yuv420p[v]")
-            return pre + ["-i", src] + post + ["-filter_complex", fc, "-map", "[v]", "-map", "0:a"] + v + a + ["-shortest", dst]
+            waves = f"showwaves=s={w}x{h}:mode=cline:rate=30:colors=0x34BEED,format=yuv420p[v]"
+            if amode == "mix":
+                fc = mix_graph(asel, "[am]") + ";[am]asplit[aw][aout];[aw]" + waves
+                amap = ["-map", "[aout]"]
+            else:
+                t = asel[0] if amode in ("single", "separate") else 0
+                fc = f"[0:a:{t}]" + waves
+                amap = ["-map", f"0:a:{t}"]
+            return pre + ["-i", src] + post + ["-filter_complex", fc, "-map", "[v]"] + amap + v + a + ["-shortest", dst]
         if not info["has_video"]:
             raise ValueError("Este arquivo não tem vídeo nem áudio reconhecível.")
         vf = ["-vf", sc] if sc and v else []
-        return pre + ["-i", src] + post + ["-map", "0:v:0", "-map", "0:a?"] + vf + v + (a if info["has_audio"] else ["-an"]) + [dst]
+        if amode == "mix":
+            amap = ["-filter_complex", mix_graph(asel), "-map", "[aout]"]
+        elif amode in ("single", "separate"):
+            amap = [x for t in asel for x in ("-map", f"0:a:{t}")]
+        else:
+            amap = ["-map", "0:a?"]  # padrão: mantém todas as faixas
+        return pre + ["-i", src] + post + ["-map", "0:v:0"] + amap + vf + v + (a if info["has_audio"] else ["-an"]) + [dst]
 
     # ------------------------------------------------ QUALQUER OUTRO
     fmt = []
@@ -602,6 +667,28 @@ def run_job(job):
         job["ended"] = time.time()
         job.pop("proc", None)
         shutil.rmtree(workdir, ignore_errors=True)
+
+
+def expand_tracks(item, to, opts):
+    """Aplica a escolha de faixas do item. Áudio + 'separado' vira um arquivo por faixa."""
+    audio = item.get("audio")
+    if not audio:
+        return [(item["name"], opts)]
+    opts = dict(opts, audio=audio)
+    if audio.get("mode") != "separate" or category_of(to) != "audio":
+        return [(item["name"], opts)]
+    info = probe(item["path"])
+    mode, sel = audio_plan(info, opts)
+    if mode != "separate":
+        return [(item["name"], opts)]
+    stem, ext = os.path.splitext(item["name"])
+    out = []
+    for t in sel:
+        title = (info["audio_tracks"][t].get("title") or "").strip()
+        title = re.sub(r'[\\/:*?"<>|]', "", title)[:40]
+        name = f"{stem} - faixa {t + 1}" + (f" ({title})" if title else "") + ext
+        out.append((name, dict(opts, audio={"mode": "single", "tracks": [t]})))
+    return out
 
 
 def add_job(path, name, to, opts, subdir=""):
@@ -829,7 +916,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json()
             ids = []
             for item in body.get("items", []):
-                ids.append(add_job(item["path"], item["name"], body["to"], body.get("opts"), safe_subdir(item.get("subdir"))))
+                for name, opts in expand_tracks(item, body["to"], body.get("opts") or {}):
+                    ids.append(add_job(item["path"], name, body["to"], opts, safe_subdir(item.get("subdir"))))
             return self.send_json({"ids": ids})
         if p == "/api/cancel":
             jid = self.read_json().get("id")
